@@ -104,8 +104,8 @@ document.body.prepend(R.domElement);
 const S=new THREE.Scene();S.background=new THREE.Color(0x120d2e);S.fog=new THREE.Fog(0x120d2e,14,30);
 const cam=new THREE.PerspectiveCamera(42,1,.1,60);
 function fit(){const w=innerWidth,h=innerHeight;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();
- const need=7.6,d=Math.max(need/(Math.tan(cam.fov*Math.PI/360)*Math.min(cam.aspect,1.7)),11);
- cam.position.set(-.6,d*.7,d*.72+1);cam.lookAt(-.6,0,.2);cam.userData.b=cam.position.clone()}
+ const need=6.6,d=Math.max(need/(Math.tan(cam.fov*Math.PI/360)*Math.min(cam.aspect,1.7)),11);
+ cam.position.set(-.6,d*.7,d*.72+1);cam.lookAt(-.6,0,.2);cam.userData.b=cam.position.clone();cam.far=d*3;cam.updateProjectionMatrix();S.fog.near=d*.9;S.fog.far=d*2.6}
 addEventListener('resize',fit);fit();
 S.add(new THREE.HemisphereLight(0x8aa0ff,0x2a1a40,.65));
 const moon=new THREE.DirectionalLight(0xbcc8ff,1.1);moon.position.set(5,10,6);moon.castShadow=true;
