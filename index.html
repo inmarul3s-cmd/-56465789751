@@ -129,6 +129,28 @@
         @media screen and (orientation: portrait) and (max-width: 768px) {
             #rotate-notice { display: flex; }
         }
+
+        /* ضبط المقاسات لشاشات الموبايل بالعرض عشان كل العناصر تبان بوضوح */
+        @media screen and (max-height: 550px), screen and (max-width: 920px) {
+            #hud { top: 8px; padding: 5px 12px; gap: 8px; }
+            .stat-box { font-size: 0.85rem; padding: 4px 10px; }
+            #wave-progress-wrap { width: 90px; height: 10px; }
+            #deck-bar { bottom: 8px; padding: 6px 10px; gap: 8px; border-radius: 16px; }
+            .card-btn { width: 70px; height: 78px; padding: 4px; border-radius: 12px; }
+            .card-icon { font-size: 1.5rem; }
+            .card-name { font-size: 0.68rem; }
+            .card-cost { font-size: 0.72rem; padding: 1px 6px; }
+            .title-main { font-size: 1.6rem; margin-bottom: 4px; }
+            .subtitle { font-size: 0.9rem; margin-bottom: 10px; }
+            .roster-grid { gap: 8px; margin-bottom: 12px; max-width: 580px; }
+            .roster-item { padding: 8px; border-radius: 14px; gap: 3px; }
+            .roster-item .icon { font-size: 1.7rem; }
+            .roster-item .name { font-size: 0.85rem; }
+            .roster-item .desc { font-size: 0.7rem; }
+            .btn-action { font-size: 1rem; padding: 8px 28px; }
+            #banner-msg { font-size: 1.5rem; top: 20%; }
+            .upg-card { width: 160px; padding: 12px; }
+        }
     </style>
 </head>
 <body>
@@ -345,13 +367,17 @@ const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerH
 function updateCameraForScreen() {
     const aspect = window.innerWidth / window.innerHeight;
     camera.aspect = aspect;
-    // زاوية كاميرا سينمائية مائلة قليلاً لتظهر واجهة البيت والطفلة بوضوح تام
+    const isMobile = window.innerWidth <= 950 || window.innerHeight <= 550;
+
     if (aspect < 1.2) {
-        camera.position.set(1.2, 16.5, 16.5);
+        camera.position.set(0.5, 18.0, 18.0);
+    } else if (isMobile) {
+        // إبعاد الكاميرا قليلاً على الموبايل بالعرض ليظهر بيت بوو والطريق بالكامل
+        camera.position.set(0.2, 14.8, 15.6);
     } else {
-        camera.position.set(1.0, 12.2, 13.0);
+        camera.position.set(0.6, 12.6, 13.4);
     }
-    camera.lookAt(0.2, 0.3, 0.3);
+    camera.lookAt(-0.2, 0.2, 0.4);
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
 }
