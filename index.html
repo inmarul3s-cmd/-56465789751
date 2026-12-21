@@ -373,8 +373,8 @@ function updateCameraForScreen() {
     if (aspect < 1.2) {
         camera.position.set(0.4, 18.5, 18.5);
     } else if (isTouchOrWide) {
-        // مسافة مثالية للموبايل العريض ليظهر بيت بوو وطريق الأسفلت بالكامل
-        camera.position.set(0.0, 15.6, 16.4);
+        // تقريب الكاميرا لتكبير الخريطة في الموبايل مع إظهار البيت والطريق بالكامل
+        camera.position.set(0.2, 13.0, 13.8);
     } else {
         camera.position.set(0.5, 12.8, 13.6);
     }
@@ -993,12 +993,12 @@ function handlePointerDown(event) {
     pointer.y = -(clientY / window.innerHeight) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
 
-    // 1. التحقق أولاً من لمس كرات الضحك المضيئة لجمعها
+    // 1. التحقق أولاً من لمس كرات الضحك المضيئة أو نطاق اللمس الواسع حولها
     const orbMeshes = laughOrbs.map(o => o.mesh);
-    const orbHits = raycaster.intersectObjects(orbMeshes);
+    const orbHits = raycaster.intersectObjects(orbMeshes, true);
     if (orbHits.length > 0) {
-        const hitMesh = orbHits[0].object;
-        const orbIdx = laughOrbs.findIndex(o => o.mesh === hitMesh);
+        let hitObj = orbHits[0].object;
+        const orbIdx = laughOrbs.findIndex(o => o.mesh === hitObj || o.mesh === hitObj.parent);
         if (orbIdx !== -1) {
             collectOrb(orbIdx);
             return;
@@ -1077,11 +1077,19 @@ function removeDefender(def) {
 }
 
 function spawnLaughOrb(x, z, fromSky = false) {
-    const geo = new THREE.SphereGeometry(0.38, 16, 16);
+    const geo = new THREE.SphereGeometry(0.45, 16, 16);
     const mat = new THREE.MeshStandardMaterial({
         color: 0xffd60a, emissive: 0xffaa00, emissiveIntensity: 0.7, roughness: 0.2
     });
     const mesh = new THREE.Mesh(geo, mat);
+    
+    // كرة شفافة كبيرة لتسهيل اللمس بالصباع على الموبايل
+    const hitArea = new THREE.Mesh(
+        new THREE.SphereGeometry(1.15, 8, 8),
+        new THREE.MeshBasicMaterial({ visible: false })
+    );
+    mesh.add(hitArea);
+
     const startY = fromSky ? 8 : 1.1;
     mesh.position.set(x + (Math.random() - 0.5) * 0.6, startY, z + (Math.random() - 0.5) * 0.6);
     scene.add(mesh);
