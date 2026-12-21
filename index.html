@@ -300,20 +300,49 @@ const scaleTex = makeCanvasTexture(256, 256, (ctx, w, h) => {
     }
 });
 
-// 4. خامة الخشب والزهور للباب
-const woodDoorTex = makeCanvasTexture(256, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#f48fb1';
+// 4. خامة الخشب الواقعية بالزهور المرسومة وتضاريس الحفر (Color + Bump)
+const woodDoorTex = makeCanvasTexture(512, 1024, (ctx, w, h) => {
+    ctx.fillStyle = '#f284a8';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ad1457';
-    ctx.lineWidth = 4;
-    for (let x = 32; x < w; x += 32) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    // ألياف خشب طبيعية دقيقة
+    for (let i = 0; i < 4000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(130,20,60,0.08)';
+        ctx.fillRect(Math.random() * w, Math.random() * h, 2, 25 + Math.random() * 40);
     }
-    // زهور مرسومة على الباب
-    const colors = ['#fff', '#ffeb3b', '#80deea'];
-    for (let i = 0; i < 14; i++) {
-        ctx.fillStyle = colors[i % colors.length];
-        ctx.beginPath(); ctx.arc(30 + Math.random() * (w - 60), 40 + Math.random() * (h - 80), 10, 0, Math.PI * 2); ctx.fill();
+    // فواصل الألواح الخشبية
+    for (let x = 64; x < w; x += 64) {
+        ctx.fillStyle = 'rgba(90, 10, 40, 0.35)';
+        ctx.fillRect(x - 2, 0, 4, h);
+    }
+    // زهور مرسومة بتفاصيل بتلات وقلب أصفر
+    const petalColors = ['#ffffff', '#fff3b0', '#caf0f8', '#ffccd5'];
+    for (let i = 0; i < 16; i++) {
+        const fx = 55 + (i % 4) * 115 + (Math.random() - 0.5) * 30;
+        const fy = 80 + Math.floor(i / 4) * 230 + (Math.random() - 0.5) * 40;
+        const pCol = petalColors[i % petalColors.length];
+        ctx.fillStyle = pCol;
+        for (let p = 0; p < 5; p++) {
+            const ang = (p * Math.PI * 2) / 5;
+            ctx.beginPath();
+            ctx.arc(fx + Math.cos(ang) * 13, fy + Math.sin(ang) * 13, 10, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = '#ffb703';
+        ctx.beginPath(); ctx.arc(fx, fy, 8, 0, Math.PI * 2); ctx.fill();
+    }
+});
+
+const woodDoorBump = makeCanvasTexture(256, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, w, h);
+    for (let x = 32; x < w; x += 32) {
+        ctx.fillStyle = '#202020';
+        ctx.fillRect(x - 1, 0, 3, h);
+    }
+    for (let i = 0; i < 2000; i++) {
+        const v = 110 + Math.random() * 40;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(Math.random() * w, Math.random() * h, 1, 18);
     }
 });
 
@@ -513,22 +542,37 @@ doorFrame.position.set(0.25, 1.2, 0);
 doorFrame.castShadow = true;
 kidGroup.add(doorFrame);
 
-// الباب الوردي المزخرف بالورود (شبيه بباب بوو)
-const pinkDoor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.28, 2.2, 1.3),
-    new THREE.MeshStandardMaterial({ map: woodDoorTex, roughness: 0.5 })
-);
+// الباب الوردي الواقعي بتضاريس الخشب والحشوات البارزة
+const doorMat = new THREE.MeshStandardMaterial({
+    map: woodDoorTex, bumpMap: woodDoorBump, bumpScale: 0.025, roughness: 0.45, metalness: 0.05
+});
+const pinkDoor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 1.3), doorMat);
 pinkDoor.position.set(0.28, 1.15, 0);
-pinkDoor.castShadow = true;
+pinkDoor.castShadow = true; pinkDoor.receiveShadow = true;
 kidGroup.add(pinkDoor);
 
-// مقبض الباب الذهبي
-const knob = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 12, 12),
-    new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.8, roughness: 0.2 })
-);
-knob.position.set(0.45, 1.1, 0.45);
-kidGroup.add(knob);
+// حشوات خشبية بارزة (Panels) ومفصلات نحاسية واقعية
+[0.65, 1.65].forEach(py => {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.72, 0.92), doorMat);
+    panel.position.set(0.43, py, 0);
+    panel.castShadow = true;
+    kidGroup.add(panel);
+});
+const brassMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.2 });
+[0.45, 1.85].forEach(hy => {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.16, 10), brassMat);
+    hinge.position.set(0.42, hy, -0.62);
+    kidGroup.add(hinge);
+});
+
+// مقبض الباب النحاسي بقاعدة دائرية
+const knobPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 16), brassMat);
+knobPlate.rotation.z = Math.PI / 2;
+knobPlate.position.set(0.425, 1.1, 0.45);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 16), brassMat);
+knob.position.set(0.48, 1.1, 0.45);
+knob.castShadow = true;
+kidGroup.add(knobPlate, knob);
 
 // مجسم الطفلة الكيوت بتفاصيل واقعية (تيشيرت بينك واسع، بنطلون بنفسجي، وقرنين بتوك)
 const girlObj = new THREE.Group();
@@ -618,23 +662,41 @@ girlObj.add(hairCap);
 function createDefenderMesh(type) {
     const g = new THREE.Group();
     if (type === 'canister') {
-        // أسطوانة طاقة الضحك المعدنية الواقعية مع عداد مضيء
-        const body = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.36, 0.36, 1.05, 24),
-            new THREE.MeshStandardMaterial({ color: 0xffb703, metalness: 0.65, roughness: 0.25 })
-        );
-        body.position.y = 0.55; body.castShadow = true;
+        // أسطوانة طاقة الضحك الصناعية بصمام ضغط وزجاج شفاف ومؤشر مستوى
+        const metalYellow = new THREE.MeshStandardMaterial({ color: 0xffb703, metalness: 0.75, roughness: 0.22 });
+        const darkSteel = new THREE.MeshStandardMaterial({ color: 0x333533, metalness: 0.85, roughness: 0.3 });
+        const redValve = new THREE.MeshStandardMaterial({ color: 0xd90429, metalness: 0.6, roughness: 0.25 });
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.18, 24), darkSteel);
+        base.position.y = 0.09; base.castShadow = true;
+
+        const lowerTank = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.35, 24), metalYellow);
+        lowerTank.position.y = 0.35; lowerTank.castShadow = true;
+
         const glassCore = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.38, 0.38, 0.45, 24),
-            new THREE.MeshStandardMaterial({ color: 0x00f5d4, emissive: 0x00f5d4, emissiveIntensity: 0.6, roughness: 0.1 })
+            new THREE.CylinderGeometry(0.35, 0.35, 0.42, 24),
+            new THREE.MeshPhysicalMaterial({ color: 0x00f5d4, emissive: 0x00bbf9, emissiveIntensity: 0.65, roughness: 0.08, transmission: 0.3 })
         );
-        glassCore.position.y = 0.6;
-        const cap = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.42, 0.42, 0.16, 24),
-            new THREE.MeshStandardMaterial({ color: 0xd90429, metalness: 0.5, roughness: 0.3 })
-        );
-        cap.position.y = 1.1; cap.castShadow = true;
-        g.add(body, glassCore, cap);
+        glassCore.position.y = 0.72;
+
+        // قضبان حماية معدنية حول الزجاج
+        for (let i = 0; i < 4; i++) {
+            const ang = (i * Math.PI) / 2;
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.46, 8), darkSteel);
+            bar.position.set(Math.cos(ang) * 0.38, 0.72, Math.sin(ang) * 0.38);
+            g.add(bar);
+        }
+
+        const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.16, 24), metalYellow);
+        topCap.position.y = 1.0; topCap.castShadow = true;
+
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 12), darkSteel);
+        neck.position.y = 1.15;
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 8, 16), redValve);
+        wheel.rotation.x = Math.PI / 2; wheel.position.y = 1.24;
+
+        g.add(base, lowerTank, glassCore, topCap, neck, wheel);
+
     } else if (type === 'furry') {
         // العملاق الأزرق بخامة الفرو والقرون والأذرع
         const furMat = new THREE.MeshStandardMaterial({ map: furTex, roughness: 0.85 });
@@ -714,42 +776,66 @@ function createDefenderMesh(type) {
         h1.position.set(0, 1.2, -0.22);
         const h2 = h1.clone(); h2.position.set(0, 1.2, 0.22);
         g.add(body, eyeWhite, iris, pupil, h1, h2);
+
     } else if (type === 'frost') {
-        // كريستالة الجليد الشفافة اللامعة
+        // تكوين بلورات جليدية واقعية متداخلة مع قاعدة ثلجية
         const iceMat = new THREE.MeshStandardMaterial({
-            color: 0x90e0ef, emissive: 0x0077b6, emissiveIntensity: 0.3, roughness: 0.1, metalness: 0.3
+            color: 0xade8f4, emissive: 0x0096c7, emissiveIntensity: 0.35, roughness: 0.08, metalness: 0.4
         });
-        const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), iceMat);
-        core.position.y = 0.72; core.castShadow = true;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 8, 24), iceMat);
-        ring.position.y = 0.72; ring.rotation.x = Math.PI / 2;
-        g.add(core, ring);
+        const baseIce = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.18, 7), iceMat);
+        baseIce.position.y = 0.09; baseIce.castShadow = true;
+
+        const mainCrystal = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.15, 6), iceMat);
+        mainCrystal.position.y = 0.72; mainCrystal.castShadow = true;
+
+        for (let i = 0; i < 4; i++) {
+            const ang = (i * Math.PI) / 2 + 0.4;
+            const shard = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.72, 5), iceMat);
+            shard.position.set(Math.cos(ang) * 0.26, 0.45, Math.sin(ang) * 0.26);
+            shard.rotation.z = -Math.cos(ang) * 0.35;
+            shard.rotation.x = Math.sin(ang) * 0.35;
+            shard.castShadow = true;
+            g.add(shard);
+        }
+        g.add(baseIce, mainCrystal);
+
     } else if (type === 'shield') {
-        // باب فولاذي مدرع بمسامير معدنية
-        const door = new THREE.Mesh(
-            new THREE.BoxGeometry(0.32, 1.45, 1.15),
-            new THREE.MeshStandardMaterial({ color: 0x6c757d, metalness: 0.85, roughness: 0.25 })
-        );
-        door.position.y = 0.75; door.castShadow = true;
-        const frame = new THREE.Mesh(
-            new THREE.BoxGeometry(0.38, 1.52, 1.22),
-            new THREE.MeshStandardMaterial({ color: 0xffb703, metalness: 0.7, roughness: 0.3 })
-        );
-        frame.position.y = 0.75;
+        // باب أمان فولاذي مصفح بمسامير برشام وعوارض حديدية
+        const steelMat = new THREE.MeshStandardMaterial({ color: 0x495057, metalness: 0.85, roughness: 0.28 });
+        const goldTrim = new THREE.MeshStandardMaterial({ color: 0xffb703, metalness: 0.8, roughness: 0.22 });
+
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.54, 1.24), goldTrim);
+        frame.position.y = 0.77; frame.castShadow = true;
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.42, 1.12), steelMat);
+        door.position.y = 0.77; door.castShadow = true;
+
+        // عوارض تقوية أفقية ومسامير برشام
+        [0.35, 0.77, 1.18].forEach(by => {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 1.16), goldTrim);
+            bar.position.y = by;
+            g.add(bar);
+            [-0.45, 0, 0.45].forEach(bz => {
+                const rivet = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), steelMat);
+                rivet.position.set(0.24, by, bz);
+                g.add(rivet);
+            });
+        });
         g.add(frame, door);
+
     } else if (type === 'bomb') {
-        // قنبلة طاقة مشعة
-        const bomb = new THREE.Mesh(
-            new THREE.SphereGeometry(0.46, 20, 20),
-            new THREE.MeshStandardMaterial({ color: 0x2b2d42, metalness: 0.8, roughness: 0.2 })
-        );
+        // قنبلة طاقة معدنية ثقيلة بفتيل وشرارة متوهجة
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x212529, metalness: 0.85, roughness: 0.22 });
+        const hazardMat = new THREE.MeshStandardMaterial({ color: 0xff0054, emissive: 0xff0054, emissiveIntensity: 0.85 });
+
+        const bomb = new THREE.Mesh(new THREE.SphereGeometry(0.48, 24, 24), ironMat);
         bomb.position.y = 0.5; bomb.castShadow = true;
-        const core = new THREE.Mesh(
-            new THREE.SphereGeometry(0.25, 16, 16),
-            new THREE.MeshStandardMaterial({ color: 0xff0054, emissive: 0xff0054, emissiveIntensity: 1 })
-        );
-        core.position.y = 0.88;
-        g.add(bomb, core);
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.485, 0.045, 10, 24), hazardMat);
+        belt.rotation.x = Math.PI / 2; belt.position.y = 0.5;
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 14), ironMat);
+        cap.position.y = 0.98;
+        const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), new THREE.MeshStandardMaterial({ color: 0xffd60a, emissive: 0xff6d00, emissiveIntensity: 1.2 }));
+        spark.position.y = 1.15;
+        g.add(bomb, belt, cap, spark);
     }
     return g;
 }
