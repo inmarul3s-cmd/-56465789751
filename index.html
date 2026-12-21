@@ -118,9 +118,27 @@
             transition: 0.25s; display: flex; flex-direction: column; align-items: center; gap: 10px;
         }
         .upg-card:hover { transform: translateY(-10px) scale(1.05); box-shadow: 0 15px 30px rgba(255,215,0,0.3); }
+
+        /* تنبيه تدوير الموبايل بالعرض إذا كان بالطول */
+        #rotate-notice {
+            position: fixed; inset: 0; z-index: 9999;
+            background: rgba(15, 18, 35, 0.96);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 25px; gap: 15px;
+        }
+        @media screen and (orientation: portrait) and (max-width: 768px) {
+            #rotate-notice { display: flex; }
+        }
     </style>
 </head>
 <body>
+
+<!-- تنبيه تدوير الموبايل بالعرض -->
+<div id="rotate-notice">
+    <div style="font-size:4rem;">📱🔄</div>
+    <h2 style="color:#ffd700; font-size:1.6rem;">لفي الموبايل بالعرض</h2>
+    <p style="color:#cbd5e1; font-size:1.1rem;">عشان تشوفي طريق الأسفلت وبيت بوو بأوسع شاشة!</p>
+</div>
 
 <canvas id="game-canvas"></canvas>
 
@@ -174,12 +192,20 @@
     <div class="upgrade-cards" id="upgrade-cards"></div>
 </div>
 <script>
-// ================= نظام وضع ملء الشاشة للموبايل =================
+// ================= نظام وضع ملء الشاشة واللف بالعرض للموبايل =================
 function requestFullScreen() {
     const docEl = document.documentElement;
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        if (docEl.requestFullscreen) docEl.requestFullscreen().catch(()=>{});
-        else if (docEl.webkitRequestFullscreen) docEl.webkitRequestFullscreen();
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) {
+            req.call(docEl).then(() => {
+                if (screen.orientation && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(() => {});
+                }
+            }).catch(() => {});
+        }
+    } else if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
     }
 }
 document.addEventListener('pointerdown', requestFullScreen, { passive: true });
