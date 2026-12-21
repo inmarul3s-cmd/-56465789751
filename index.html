@@ -130,6 +130,27 @@
     <div class="stat-box">🌟 المرحلة: <span id="level-display" class="level-val">1</span></div>
     <div class="stat-box">👾 الموجة: <div id="wave-progress-wrap"><div id="wave-progress-bar"></div></div></div>
     <button id="shovel-btn" class="stat-box" style="cursor:pointer; border:2px solid #ff595e; color:#ff595e;" onclick="toggleShovel()">🧹 إزالة</button>
+    <button class="stat-box" style="cursor:pointer; border:2px solid #4cc9f0; color:#4cc9f0;" onclick="pauseGame()">⏸️ إيقاف</button>
+</div>
+
+<!-- شاشة الإيقاف المؤقت -->
+<div id="pause-screen" class="overlay-screen" style="display:none;">
+    <h1 class="title-main">⏸️ اللعبة متوقفة مؤقتاً</h1>
+    <p class="subtitle">تحبي تكملي المرحلة ولا ترجعي تختاري أبطال تانيين؟</p>
+    <div style="display:flex; gap:15px; flex-wrap:wrap; justify-content:center;">
+        <button class="btn-action" onclick="resumeGame()">▶️ استكمال اللعب</button>
+        <button class="btn-action" style="background:linear-gradient(90deg, #4361ee, #4cc9f0);" onclick="returnToHome()">🏠 الرئيسية / تغيير الأبطال</button>
+    </div>
+</div>
+
+<!-- شاشة الخسارة -->
+<div id="gameover-screen" class="overlay-screen" style="display:none;">
+    <h1 class="title-main"><span style="-webkit-text-fill-color: initial;">😱</span> الأشرار وصلوا لباب بوو!</h1>
+    <p class="subtitle" id="gameover-wait-msg">قطتك هتروح</p>
+    <div id="gameover-buttons" style="display:none; gap:15px; flex-wrap:wrap; justify-content:center;">
+        <button class="btn-action" onclick="retryLevel()">🔄 البدء مرة أخرى</button>
+        <button class="btn-action" style="background:linear-gradient(90deg, #4361ee, #4cc9f0);" onclick="returnToHome()">🦸‍♀️ استخدام أبطال مختلفين</button>
+    </div>
 </div>
 
 <!-- شريط الأبطال المختارين -->
@@ -140,8 +161,8 @@
 
 <!-- شاشة اختيار الأبطال قبل المعركة -->
 <div id="select-screen" class="overlay-screen">
-    <h1 class="title-main">أبطال الضحك وحماية الطفلة 👧💖</h1>
-    <p class="subtitle">اختاري <b>4 أبطال</b> عشان تدخلي بيهم المرحلة وتحمي بيت الطفلة من الأشرار!</p>
+    <h1 class="title-main">أبطال الضحك وحماية بوو <span style="-webkit-text-fill-color: initial;">👧💖</span></h1>
+    <p class="subtitle">اختاري <b>4 أبطال</b> عشان تدخلي بيهم المرحلة وتحمي بيت بوو من الأشرار!</p>
     <div class="roster-grid" id="roster-grid"></div>
     <button id="start-btn" class="btn-action" disabled onclick="startGame()">اختاري 4 أبطال للبدء (0/4)</button>
 </div>
@@ -682,8 +703,10 @@ function createDefenderMesh(type) {
 
 function createEnemyMesh(type) {
     const g = new THREE.Group();
+    g.userData.legs = [];
+
     if (type === 'lizard') {
-        // الشرير الحرباء بقشور وأرجل وذيل وعيون متوهجة (متوافق 100%)
+        // أول شكل للسحلية بالظبط (نفس الرأس والانحناءة والعيون) + رجلين راكبين في الجسم
         const lizardMat = new THREE.MeshStandardMaterial({ map: scaleTex, roughness: 0.45 });
         const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.85, 16), lizardMat);
         body.position.y = 0.68; body.rotation.z = 0.35; body.castShadow = true;
@@ -695,54 +718,97 @@ function createEnemyMesh(type) {
         const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), eyeMat); e1.position.set(-0.52, 1.12, -0.14);
         const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), eyeMat); e2.position.set(-0.52, 1.12, 0.14);
 
-        const legGeo = new THREE.CylinderGeometry(0.06, 0.05, 0.45, 8);
-        [[-0.15, -0.25], [-0.15, 0.25], [0.2, -0.25], [0.2, 0.25]].forEach(([lx, lz]) => {
-            const leg = new THREE.Mesh(legGeo, lizardMat);
-            leg.position.set(lx, 0.25, lz); leg.castShadow = true;
-            g.add(leg);
+        // رجلين راكبين جوه الجسم من تحت وبيتحركوا مع المشي
+        [-1, 1].forEach((side, idx) => {
+            const legPivot = new THREE.Group();
+            legPivot.position.set(0.08, 0.45, side * 0.15);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.05, 0.46, 10), lizardMat);
+            leg.position.set(0, -0.22, 0);
+            leg.castShadow = true;
+            legPivot.add(leg);
+            legPivot.userData.phase = idx * Math.PI;
+            g.add(legPivot);
+            g.userData.legs.push(legPivot);
         });
+
         g.add(body, head, e1, e2);
+
     } else if (type === 'crab') {
-        // الشرير العنكبوتي الضخم بـ 6 أرجل مفصلية وعيون حمراء متعددة
-        const shellMat = new THREE.MeshStandardMaterial({ color: 0x495057, metalness: 0.55, roughness: 0.35 });
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 20), shellMat);
-        body.scale.set(1.15, 0.8, 1.25); body.position.y = 0.75; body.castShadow = true;
+        // العنكبوت (أبو عنكبوت): جسم من جزئين + 8 أرجل مفصلية بحركة عنكبوتية حقيقية
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0x343a40, metalness: 0.5, roughness: 0.35 });
+        const bodyGroup = new THREE.Group();
+        g.add(bodyGroup);
+        g.userData.bodyGroup = bodyGroup;
 
-        const redEye = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.9 });
-        [-0.24, -0.08, 0.08, 0.24].forEach((ez, idx) => {
-            const eye = new THREE.Mesh(new THREE.SphereGeometry(idx === 1 || idx === 2 ? 0.08 : 0.05, 10, 10), redEye);
-            eye.position.set(-0.58, 0.82, ez);
-            g.add(eye);
+        const frontBody = new THREE.Mesh(new THREE.SphereGeometry(0.45, 18, 18), shellMat);
+        frontBody.scale.set(1.1, 0.85, 1.15); frontBody.position.set(-0.18, 0.68, 0); frontBody.castShadow = true;
+
+        const backAbdomen = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 18), shellMat);
+        backAbdomen.scale.set(1.25, 0.9, 1.2); backAbdomen.position.set(0.38, 0.78, 0); backAbdomen.castShadow = true;
+
+        const redEye = new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 0.95 });
+        [-0.22, -0.07, 0.07, 0.22].forEach((ez, idx) => {
+            const eye = new THREE.Mesh(new THREE.SphereGeometry(idx === 1 || idx === 2 ? 0.075 : 0.045, 10, 10), redEye);
+            eye.position.set(-0.62, 0.74, ez);
+            bodyGroup.add(eye);
         });
+        bodyGroup.add(frontBody, backAbdomen);
 
-        const legMat = new THREE.MeshStandardMaterial({ color: 0x212529, roughness: 0.5 });
+        // 8 أرجل عنكبوتية مفصلية (4 يمين و4 شمال)
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x1b1f23, roughness: 0.45 });
         for (let side of [-1, 1]) {
-            for (let i = -1; i <= 1; i++) {
-                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.75, 8), legMat);
-                leg.position.set(i * 0.35, 0.38, side * 0.65);
-                leg.rotation.x = side * 0.55;
-                leg.castShadow = true;
-                g.add(leg);
-            }
+            [-0.35, -0.12, 0.12, 0.35].forEach((lx, i) => {
+                const pivot = new THREE.Group();
+                pivot.position.set(lx, 0.58, side * 0.38);
+
+                const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.48, 8), legMat);
+                femur.position.set(0, 0.05, side * 0.22);
+                femur.rotation.x = side * 1.35; // مرتفعة لفوق زي ركبة العنكبوت
+                femur.castShadow = true;
+
+                const tibia = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.025, 0.62, 8), legMat);
+                tibia.position.set(0, -0.26, side * 0.42);
+                tibia.rotation.x = side * 0.12;
+                tibia.castShadow = true;
+
+                pivot.add(femur, tibia);
+                // تناوب الحركة العنكبوتية (Tripod gait)
+                pivot.userData.phase = ((i % 2) * Math.PI) + (side === 1 ? Math.PI : 0);
+                pivot.userData.side = side;
+                g.add(pivot);
+                g.userData.legs.push(pivot);
+            });
         }
-        g.add(body);
+
     } else if (type === 'boss') {
-        // الزعيم العملاق المدرع بتاج ذهبي ومخالب ضخمة
+        // الزعيم العملاق المدرع بأرجل ثقيلة ومفاصل حركة
         const bossMat = new THREE.MeshStandardMaterial({ color: 0x9b2226, metalness: 0.6, roughness: 0.3 });
         const body = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95, 1), bossMat);
-        body.position.y = 1.1; body.castShadow = true;
+        body.position.y = 1.15; body.castShadow = true;
 
         const crown = new THREE.Mesh(
             new THREE.CylinderGeometry(0.45, 0.35, 0.4, 8),
             new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.15 })
         );
-        crown.position.y = 2.15; crown.castShadow = true;
+        crown.position.y = 2.2; crown.castShadow = true;
 
         const visor = new THREE.Mesh(
             new THREE.BoxGeometry(0.25, 0.22, 0.85),
             new THREE.MeshStandardMaterial({ color: 0xffba08, emissive: 0xffba08, emissiveIntensity: 0.8 })
         );
-        visor.position.set(-0.85, 1.25, 0);
+        visor.position.set(-0.85, 1.3, 0);
+
+        const bossLegMat = new THREE.MeshStandardMaterial({ color: 0x370617, metalness: 0.5, roughness: 0.4 });
+        [[-0.3, -0.45, 0], [-0.3, 0.45, Math.PI], [0.3, -0.45, Math.PI], [0.3, 0.45, 0]].forEach(([lx, lz, ph]) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(lx, 0.65, lz);
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.65, 10), bossLegMat);
+            leg.position.y = -0.32; leg.castShadow = true;
+            pivot.add(leg);
+            pivot.userData.phase = ph;
+            g.add(pivot);
+            g.userData.legs.push(pivot);
+        });
         g.add(body, crown, visor);
     }
     return g;
@@ -779,6 +845,11 @@ let enemies = [];
 let projectiles = [];
 let laughOrbs = [];
 let particles = [];
+
+// تجهيز صوت العملاق الأزرق وحالة تفاعل الطفلة
+let giantArrived = false;
+const giantSound = new Audio('giant.mp3');
+const loseSound = new Audio('lose.mp3');
 
 // ================= بناء واجهة اختيار الأبطال قبل المرحلة =================
 const rosterGrid = document.getElementById('roster-grid');
@@ -926,6 +997,12 @@ function spawnDefender(heroData, tile) {
     defenders.push(def);
     spawnExplosionParticles(def.x, 0.5, def.z, 0x4cc9f0, 10);
 
+    // تشغيل الصوت مرة واحدة فقط عند أول نزول للعملاق الأزرق
+    if (heroData.id === 'furry' && !giantArrived) {
+        giantArrived = true;
+        giantSound.play().catch(err => console.log('لم يتم العثور على ملف الصوت:', err));
+    }
+
     // إذا كانت قنبلة الفزع، تنفجر بعد لحظة قصيرة وتقضي على الأشرار القريبين
     if (heroData.id === 'bomb') {
         setTimeout(() => {
@@ -1055,6 +1132,59 @@ function startGame() {
     setupLevel(level);
 }
 
+function pauseGame() {
+    if (gameState !== 'PLAYING') return;
+    gameState = 'PAUSED';
+    document.getElementById('pause-screen').style.display = 'flex';
+}
+
+function resumeGame() {
+    document.getElementById('pause-screen').style.display = 'none';
+    gameState = 'PLAYING';
+}
+
+function returnToHome() {
+    gameState = 'SELECT';
+    loseSound.pause();
+    loseSound.currentTime = 0;
+    document.getElementById('pause-screen').style.display = 'none';
+    document.getElementById('gameover-screen').style.display = 'none';
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('deck-bar').style.display = 'none';
+    document.getElementById('select-screen').style.display = 'flex';
+    renderRoster();
+}
+
+function retryLevel() {
+    document.getElementById('gameover-screen').style.display = 'none';
+    setupLevel(level);
+}
+
+function triggerGameOver() {
+    if (gameState !== 'PLAYING') return;
+    gameState = 'GAMEOVER';
+
+    const screen = document.getElementById('gameover-screen');
+    const btns = document.getElementById('gameover-buttons');
+    const waitMsg = document.getElementById('gameover-wait-msg');
+
+    btns.style.display = 'none';
+    waitMsg.textContent = 'قطتك هتروح';
+    screen.style.display = 'flex';
+
+    const showButtons = () => {
+        waitMsg.textContent = 'ولا يهمك! تقدري تحاولي تاني أو تغيري أبطالك 💪';
+        btns.style.display = 'flex';
+    };
+
+    loseSound.currentTime = 0;
+    loseSound.onended = showButtons;
+    loseSound.play().catch(() => {
+        // لو مفيش ملف صوت، تظهر الأزرار بعد ثانيتين تلقائياً
+        setTimeout(showButtons, 2000);
+    });
+}
+
 function getActiveRows(lvl) {
     return lvl <= 2 ? [1, 2, 3] : [0, 1, 2, 3, 4];
 }
@@ -1091,6 +1221,7 @@ function setupLevel(lvl) {
     energy = bonuses.startEnergy;
     selectedCardId = null;
     shovelMode = false;
+    giantArrived = false;
 
     waveConfig = {
         totalToSpawn: 6 + lvl * 2,
@@ -1106,7 +1237,7 @@ function setupLevel(lvl) {
     if (lvl === 3) {
         showBanner('🔥 الطريق اتوسع! الـ 5 خطوط اتفتحت الآن! 🔥');
     } else {
-        showBanner(`🌟 المرحلة ${lvl} بدأت! احمي الطفلة! 🌟`);
+        showBanner(`🌟 المرحلة ${lvl} بدأت! احمي بوو! 🌟`);
     }
 }
 
@@ -1228,9 +1359,14 @@ function animate() {
     const dt = Math.min(clock.getDelta(), 0.1);
     const elapsed = clock.getElapsedTime();
 
-    // أنيميشن الطفلة الصغيرة بتشجع وتنط قدام البيت
-    girlObj.position.y = Math.abs(Math.sin(elapsed * 4.5)) * 0.22;
-    girlObj.rotation.z = Math.sin(elapsed * 5) * 0.12;
+    // أنيميشن الطفلة: واقفة في البداية، ولما العملاق الأزرق ينزل تفضل تتنطط من الفرحة
+    if (giantArrived) {
+        girlObj.position.y = Math.abs(Math.sin(elapsed * 4.5)) * 0.22;
+        girlObj.rotation.z = Math.sin(elapsed * 5) * 0.12;
+    } else {
+        girlObj.position.y = 0;
+        girlObj.rotation.z = 0;
+    }
 
     if (gameState === 'PLAYING') {
         // 1. نزول كرات ضحك تلقائية من السماء لمساعدة أختك
@@ -1311,10 +1447,44 @@ function animate() {
             }
 
             const currentSpeed = en.slowTimer > 0 ? en.baseSpeed * 0.45 : en.baseSpeed;
-            en.mesh.position.y = Math.abs(Math.sin(elapsed * 6 + en.animOffset)) * 0.12;
 
             // التحقق من وجود بطل أمام الشرير
             const blockingDef = defenders.find(d => d.row === en.row && Math.abs(d.x - en.x) < 0.65 && d.x < en.x);
+            
+            // حركة واقعية مخصصة لكل وحش متناسقة مع سرعته
+            const walkFreq = blockingDef ? 0 : currentSpeed * 20;
+            const cycle = elapsed * walkFreq + en.animOffset;
+
+            if (en.type === 'lizard') {
+                // نفس مشية السحلية الأولى بالظبط مع حركة الرجلين
+                en.mesh.userData.legs.forEach(pivot => {
+                    pivot.rotation.z = blockingDef ? 0 : Math.sin(cycle + pivot.userData.phase) * 0.45;
+                });
+                en.mesh.position.y = blockingDef ? 0 : Math.abs(Math.sin(elapsed * 6 + en.animOffset)) * 0.12;
+            } else if (en.type === 'crab') {
+                // حركة العنكبوت: رفع الأرجل للأعلى وتقديمها للأمام بالتناوب
+                en.mesh.userData.legs.forEach(pivot => {
+                    if (blockingDef) {
+                        pivot.rotation.z = 0; pivot.rotation.x = 0;
+                    } else {
+                        const step = Math.sin(cycle + pivot.userData.phase);
+                        const lift = Math.max(0, Math.cos(cycle + pivot.userData.phase));
+                        pivot.rotation.y = step * 0.35; // خطوة للأمام
+                        pivot.rotation.x = -pivot.userData.side * lift * 0.25; // رفع الرجل عن الأرض
+                    }
+                });
+                if (en.mesh.userData.bodyGroup) {
+                    en.mesh.userData.bodyGroup.rotation.z = blockingDef ? 0 : Math.sin(cycle) * 0.06;
+                }
+                en.mesh.position.y = blockingDef ? 0 : Math.abs(Math.sin(cycle)) * 0.04;
+            } else {
+                // حركة الزعيم العملاق
+                en.mesh.userData.legs.forEach(pivot => {
+                    pivot.rotation.z = blockingDef ? 0 : Math.sin(cycle + pivot.userData.phase) * 0.38;
+                });
+                en.mesh.position.y = blockingDef ? 0 : Math.abs(Math.sin(cycle)) * 0.06;
+            }
+
             if (blockingDef) {
                 en.attackTimer += dt;
                 if (en.attackTimer >= 0.8) {
@@ -1332,11 +1502,9 @@ function animate() {
                 en.mesh.position.x = en.x;
             }
 
-            // إذا وصل شرير لبيت الطفلة: يتم صده بموجة حماية سحرية وإعادة المرحلة بلطف بدون إحباط
+            // إذا وصل شرير لبيت بوو: تظهر شاشة الخسارة ويشتغل مقطع الصوت
             if (en.x <= HOUSE_X + 1.1) {
-                AudioSys.boom();
-                showBanner('🛡️ درع البيت حمى الطفلة! جربي تاني! 🛡️');
-                setupLevel(level);
+                triggerGameOver();
                 break;
             }
         }
